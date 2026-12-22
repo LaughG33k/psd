@@ -1,0 +1,19 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 2012
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "psfd", "psfd.csproj", "{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	Debug|Any CPU = Debug|Any CPU
+	ExportDebug|Any CPU = ExportDebug|Any CPU
+	ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{FDEB364C-5DD6-4592-9A6B-815EDEB034D0}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+EndGlobal

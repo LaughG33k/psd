@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3 uid="uid://bjdy6gkd8tdau"]
+
+[ext_resource type="PackedScene" uid="uid://cbwxcn5tt85ot" path="res://gltf/Barbarian.glb" id="1_4flbx"]
+[ext_resource type="Script" uid="uid://ow64u64yowkh" path="res://code/PlayerController.cs" id="1_i3pqv"]
+[ext_resource type="Script" uid="uid://bbdaye4hxvqb6" path="res://code/Camera.cs" id="3_i3pqv"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_onrkg"]
+friction = 0.5
+
+[node name="player" type="RigidBody3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15734732, 0)
+axis_lock_angular_x = true
+axis_lock_angular_z = true
+physics_material_override = SubResource("PhysicsMaterial_onrkg")
+gravity_scale = 9.8
+center_of_mass_mode = 1
+inertia = Vector3(0, 1, 0)
+can_sleep = false
+script = ExtResource("1_i3pqv")
+MoveSpeed = 13.0
+CrouchSpeed = 7.0
+Acceleration = 55.0
+Deceleration = 50.0
+JumpImpulse = 20.0
+metadata/itemInHand = ""
+
+[node name="Barbarian" parent="." instance=ExtResource("1_4flbx")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.849)
+script = ExtResource("3_i3pqv")

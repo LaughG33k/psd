@@ -1,0 +1,4 @@
+{
+    "razor.languageServer.debug": true,
+    "dotnet.server.useOmnisharp": true
+}

@@ -1,0 +1,21 @@
+[gd_scene load_steps=5 format=3 uid="uid://daxgd5wo86wo5"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_xc3wn"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_jbd7x"]
+
+[sub_resource type="Skin" id="Skin_xc3wn"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jbd7x"]
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.012617188, 0, 0, 1)
+
+[node name="Cube" type="RigidBody3D"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_xc3wn")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_jbd7x")
+skin = SubResource("Skin_xc3wn")
+surface_material_override/0 = SubResource("StandardMaterial3D_jbd7x")

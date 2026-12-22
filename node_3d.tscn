@@ -1,0 +1,85 @@
+[gd_scene load_steps=11 format=3 uid="uid://d20q5gjjh4t1e"]
+
+[ext_resource type="Script" uid="uid://c2hjgmhovmg40" path="res://code/ObjectWorker.cs" id="1_a0tk4"]
+[ext_resource type="PackedScene" uid="uid://bjdy6gkd8tdau" path="res://prefabs/player.tscn" id="2_noarx"]
+[ext_resource type="Script" uid="uid://bldenp5v3c76l" path="res://godot_inventory_ui/InventoryDemo.cs" id="3_a0tk4"]
+[ext_resource type="PackedScene" uid="uid://cf5rnaw50dogj" path="res://cannon.tscn" id="4_r3fl7"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_4xowi"]
+sky_top_color = Color(0.42469838, 0.72335106, 0.92465025, 1)
+sky_horizon_color = Color(0.6489658, 0.6456235, 0.72486484, 1)
+
+[sub_resource type="Sky" id="Sky_a202f"]
+resource_local_to_scene = true
+sky_material = SubResource("ProceduralSkyMaterial_4xowi")
+
+[sub_resource type="Environment" id="Environment_4xowi"]
+resource_local_to_scene = true
+background_mode = 2
+sky = SubResource("Sky_a202f")
+ambient_light_source = 3
+ambient_light_color = Color(0.96963614, 0.96616024, 0.95930094, 0.6313726)
+ambient_light_energy = 1.3
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_exposure = 0.3
+tonemap_white = 0.75
+ssr_enabled = true
+ssao_enabled = true
+glow_enabled = true
+glow_normalized = true
+glow_intensity = 0.3
+glow_strength = 1.16
+glow_bloom = 0.3
+glow_blend_mode = 4
+glow_hdr_luminance_cap = 30.0
+fog_light_energy = 0.0
+fog_sun_scatter = 1.0
+fog_density = 0.0418
+fog_sky_affect = 0.0
+volumetric_fog_enabled = true
+adjustment_enabled = true
+adjustment_brightness = 1.1
+adjustment_contrast = 1.05
+adjustment_saturation = 1.2
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_noarx"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_noarx"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_a0tk4"]
+
+[node name="Node3D" type="Node3D" node_paths=PackedStringArray("WrldActions")]
+script = ExtResource("1_a0tk4")
+WrldActions = NodePath("WorldActions")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.783039, 13.612325, 13.66159)
+shadow_enabled = true
+directional_shadow_mode = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_4xowi")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+transform = Transform3D(100, 0, 0, 0, 2, 0, 0, 0, 100, 0, -0.8581016, 0)
+physics_material_override = SubResource("PhysicsMaterial_noarx")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D"]
+shape = SubResource("BoxShape3D_noarx")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="StaticBody3D"]
+mesh = SubResource("BoxMesh_a0tk4")
+
+[node name="WorldActions" type="Node3D" parent="."]
+metadata/AllowPlayerMove = true
+metadata/InvetoryOpenClose = false
+
+[node name="Node3D" type="Node3D" parent="."]
+script = ExtResource("3_a0tk4")
+
+[node name="player" parent="." instance=ExtResource("2_noarx")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1, -1)
+
+[node name="RigidBody3D" parent="." instance=ExtResource("4_r3fl7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.2680764, -2)

@@ -1,0 +1,7 @@
+.godot/
+.mono/
+data_*/
+mono_crash.*.json
+bin/
+obj/
+.DS_Store

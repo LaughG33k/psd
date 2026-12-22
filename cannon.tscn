@@ -1,0 +1,130 @@
+[gd_scene load_steps=18 format=3 uid="uid://cf5rnaw50dogj"]
+
+[ext_resource type="Script" uid="uid://bcykiqovnd4y3" path="res://code/barrel/CannonController.cs" id="1_i10un"]
+[ext_resource type="Script" uid="uid://1ntljrphqk5r" path="res://code/barrel/CannonMover.cs" id="2_23j6s"]
+[ext_resource type="Script" uid="uid://buaj7awhb2cwv" path="res://code/barrel/CannonAimer.cs" id="2_72ky0"]
+[ext_resource type="Script" uid="uid://c4wpr70w0akoj" path="res://code/barrel/CannonWheelAnimator.cs" id="2_odvvv"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_mmm6h"]
+friction = 0.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mmm6h"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_mmm6h"]
+height = 0.45324707
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_i10un"]
+height = 0.43371582
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i10un"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_23j6s"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mmm6h"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_72ky0"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mmm6h"]
+albedo_color = Color(0.24705882, 0.20392157, 0.15686275, 1)
+roughness_texture_channel = 4
+
+[sub_resource type="BoxMesh" id="BoxMesh_mmm6h"]
+material = SubResource("StandardMaterial3D_mmm6h")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_odvvv"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_odvvv"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_odvvv"]
+height = 0.42077637
+
+[node name="RigidBody3D" type="RigidBody3D" node_paths=PackedStringArray("Aimer", "Mover", "MuzzlePoint", "InteractionZone")]
+axis_lock_angular_x = true
+axis_lock_angular_z = true
+mass = 250.0
+physics_material_override = SubResource("PhysicsMaterial_mmm6h")
+can_sleep = false
+angular_damp = 8.0
+script = ExtResource("1_i10un")
+Aimer = NodePath("BarrelPivot")
+Mover = NodePath("CanonnMover")
+MuzzlePoint = NodePath("BarrelPivot/MuzzlePoint")
+InteractionZone = NodePath("InteractionZone")
+
+[node name="MainCollider" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.2, 0, 0, 0, 2, 0, 0.182486, 0)
+shape = SubResource("BoxShape3D_mmm6h")
+
+[node name="WheelColliderL" type="CollisionShape3D" parent="."]
+transform = Transform3D(-2.6226834e-08, -0.6, 0, 0.6, -2.6226834e-08, 0, 0, 0, 0.6, -0.6120001, 0.0747509, -0.689147)
+shape = SubResource("CylinderShape3D_mmm6h")
+
+[node name="WheelColliderR" type="CollisionShape3D" parent="."]
+transform = Transform3D(-2.6226834e-08, -0.6, 0, 0.6, -2.6226834e-08, 0, 0, 0, 0.6, 0.6247785, 0.075000025, -0.61946523)
+shape = SubResource("CylinderShape3D_i10un")
+
+[node name="WheelVisuals" type="Node3D" parent="." node_paths=PackedStringArray("Wheels")]
+script = ExtResource("2_odvvv")
+Wheels = []
+
+[node name="FrontRightPivot" type="Node3D" parent="WheelVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6112462, 0, -0.86517906)
+
+[node name="FrontLeftWheel" type="MeshInstance3D" parent="WheelVisuals/FrontRightPivot"]
+transform = Transform3D(-2.6226834e-08, -0.2, 0, 0.6, -8.742278e-09, 0, 0, 0, 0.6, 0.10066879, 0.06, 0.24000001)
+mesh = SubResource("CylinderMesh_i10un")
+
+[node name="FrontLeftPivot" type="Node3D" parent="WheelVisuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62144613, 0, -1.0722342)
+
+[node name="FrontRightWheel" type="MeshInstance3D" parent="WheelVisuals/FrontLeftPivot"]
+transform = Transform3D(-2.6226834e-08, -0.2, 0, 0.6, -8.742278e-09, 0, 0, 0, 0.6, -0.0814873, 0.060483307, 0.34374422)
+mesh = SubResource("CylinderMesh_23j6s")
+
+[node name="RearLeftWheel" type="MeshInstance3D" parent="WheelVisuals"]
+transform = Transform3D(-2.6226834e-08, -0.2, 0, 0.6, -8.742278e-09, 0, 0, 0, 0.6, 0.71788853, 0.043526143, 0.606992)
+mesh = SubResource("CylinderMesh_mmm6h")
+
+[node name="RearRightWheel" type="MeshInstance3D" parent="WheelVisuals"]
+transform = Transform3D(-2.6226834e-08, -0.2, 0, 0.6, -8.742278e-09, 0, 0, 0, 0.6, -0.72630125, 0.046944544, 0.53573644)
+mesh = SubResource("CylinderMesh_72ky0")
+
+[node name="CarrieageMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.2, 0, 0, 0, 2, 0, 0.182, 0)
+mesh = SubResource("BoxMesh_mmm6h")
+
+[node name="BarrelPivot" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.4853804, -0.81034964)
+script = ExtResource("2_72ky0")
+
+[node name="BurrelMesh" type="MeshInstance3D" parent="BarrelPivot"]
+transform = Transform3D(7.642742e-16, 3.4969112e-08, 0.4, 0.4, -3.4969112e-08, 0, 1.7484556e-08, 0.8, -1.7484556e-08, 0, 0, 0)
+mesh = SubResource("CylinderMesh_odvvv")
+
+[node name="MuzzlePoint" type="Marker3D" parent="BarrelPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.85782045)
+
+[node name="InteractionZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46986216, 1.5320737)
+collision_mask = 3
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.45213944)
+shape = SubResource("BoxShape3D_odvvv")
+
+[node name="CanonnMover" type="Node" parent="." node_paths=PackedStringArray("CannonBody", "FrontLeftWheelPivot", "FrontRightWheelPivot")]
+script = ExtResource("2_23j6s")
+CannonBody = NodePath("..")
+FrontLeftWheelPivot = NodePath("../WheelVisuals/FrontLeftPivot")
+FrontRightWheelPivot = NodePath("../WheelVisuals/FrontRightPivot")
+BrakeAction = "move_back"
+PushForce = 700.0
+BrakeForce = 1000.0
+
+[node name="blw" type="CollisionShape3D" parent="."]
+transform = Transform3D(-2.6226834e-08, -0.6, 0, 0.6, -2.6226834e-08, 0, 0, 0, 0.6, 0.4737671, 2.0709019e-08, 0.6029395)
+shape = SubResource("CylinderShape3D_odvvv")
+
+[node name="blw2" type="CollisionShape3D" parent="."]
+transform = Transform3D(-2.6226834e-08, -0.6, 0, 0.6, -2.6226834e-08, 0, 0, 0, 0.6, -0.5068154, 2.0709019e-08, 0.6029395)
+shape = SubResource("CylinderShape3D_odvvv")
