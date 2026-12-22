@@ -44,7 +44,7 @@ public partial class PlayerItemInteraction : Node
     private Command _command;
     private enum Command { None, Pickup, EquipWorld, Throw, EquipSlot, DropSlot, Stow }
 
-    private sealed class Entry
+    internal sealed class Entry
     {
         public RigidBody3D Body;
         public InventoryItem Info;
@@ -205,7 +205,7 @@ public partial class PlayerItemInteraction : Node
 
     private void PruneFreedItems()
     {
-        if (_held != null && !Alive(_held)) { _held = null; Changed(); }
+        if (_held != null && !Alive(_held)) { ClearHand(); Changed(); }
         foreach (var slot in _slots)
             if (slot.RemoveAll(entry => !Alive(entry)) > 0) Changed();
     }
@@ -251,6 +251,48 @@ public partial class PlayerItemInteraction : Node
     {
         Park(entry, _hand, true);
         _held = entry;
+        _player.SetMeta("right_hand_body", entry.Body);
+    }
+
+    internal bool CanInteractWithCannon => IsInsideTree() &&
+        IsInstanceValid(_hand) && IsInstanceValid(AimCamera) && WorldInput;
+
+    internal Entry TakeKernelForCannon(Node3D chamber)
+    {
+        if (!CanInteractWithCannon || !Alive(_held) || _held.Info.Id != "kernel" ||
+            !IsInstanceValid(chamber) || !chamber.IsInsideTree()) return null;
+
+        var entry = _held;
+        Park(entry, chamber, false);
+        ClearHand();
+        Record("cannon_load", entry, "Пушка заряжена.");
+        return entry;
+    }
+
+    internal bool ReceiveKernelFromCannon(Entry entry, bool toInventory)
+    {
+        if (!CanInteractWithCannon || !Alive(entry)) return false;
+        PruneFreedItems();
+        if (toInventory)
+        {
+            int slot = FindSlot(entry);
+            if (slot < 0) { Notice("Нет места. Ядро осталось в пушке."); return false; }
+            Store(entry, slot);
+        }
+        else
+        {
+            if (_held != null) { Notice("Рука занята. Shift + взаимодействие — выгрузить в инвентарь."); return false; }
+            Hold(entry);
+        }
+        Record(toInventory ? "cannon_unload_inventory" : "cannon_unload_hand", entry,
+            toInventory ? "Ядро убрано в инвентарь." : "Ядро возвращено в руку.");
+        return true;
+    }
+
+    private void ClearHand()
+    {
+        _held = null;
+        _player.RemoveMeta("right_hand_body");
     }
 
     private void Pickup()
@@ -297,7 +339,7 @@ public partial class PlayerItemInteraction : Node
         if (slot < 0) { Notice("В инвентаре нет места."); return; }
         var entry = _held;
         Store(entry, slot);
-        _held = null;
+        ClearHand();
         Record("stow", entry, $"Убрано: {entry.Info.DisplayName}");
     }
 
@@ -306,7 +348,7 @@ public partial class PlayerItemInteraction : Node
         if (_held == null) return;
         var entry = _held;
         if (!Release(entry, true)) { Notice("Нет свободного места для броска."); return; }
-        _held = null;
+        ClearHand();
         Record("throw", entry, $"Брошено: {entry.Info.DisplayName}");
     }
 
@@ -396,6 +438,20 @@ public partial class PlayerItemInteraction : Node
         if (!TryReleasePose(entry, releaseDir, out var pose) &&
             !(thrown && TryReleasePose(entry, flat, out pose))) return false;
 
+        RestoreWorldBody(entry, root, pose);
+        var body = entry.Body;
+        body.LinearVelocity = _player.LinearVelocity;
+        if (thrown)
+        {
+            body.ApplyCentralImpulse((aim * ThrowSpeed + Vector3.Up * 1.35f) * body.Mass);
+            body.AngularVelocity = cameraBasis.X.Normalized() * 5f;
+        }
+        else body.LinearVelocity += releaseDir * 1.65f + Vector3.Up * 0.2f;
+        return true;
+    }
+
+    internal static void RestoreWorldBody(Entry entry, Node root, Transform3D pose)
+    {
         var body = entry.Body;
         body.Reparent(root, false);
         body.TopLevel = entry.TopLevel;
@@ -408,14 +464,6 @@ public partial class PlayerItemInteraction : Node
         body.ProcessMode = entry.ProcessMode;
         body.Freeze = false;
         body.Sleeping = false;
-        body.LinearVelocity = _player.LinearVelocity;
-        if (thrown)
-        {
-            body.ApplyCentralImpulse((aim * ThrowSpeed + Vector3.Up * 1.35f) * body.Mass);
-            body.AngularVelocity = cameraBasis.X.Normalized() * 5f;
-        }
-        else body.LinearVelocity += releaseDir * 1.65f + Vector3.Up * 0.2f;
-        return true;
     }
 
     private void BuildUi()
@@ -545,7 +593,11 @@ public partial class PlayerItemInteraction : Node
     public override void _ExitTree()
     {
         if (IsOpen) Input.MouseMode = _oldMouseMode;
-        if (IsInstanceValid(_player)) _player.RemoveMeta(MenuMeta);
+        if (IsInstanceValid(_player))
+        {
+            _player.RemoveMeta(MenuMeta);
+            _player.RemoveMeta("right_hand_body");
+        }
         if (IsInstanceValid(WorldActionsNode))
         {
             WorldActionsNode.SetMeta("InvetoryOpenClose", false);

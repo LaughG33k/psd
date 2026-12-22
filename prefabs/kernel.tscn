@@ -10,10 +10,15 @@ albedo_color = Color(0.012617188, 0.012617188, 0.012617188, 1)
 material = SubResource("StandardMaterial3D_2o2j3")
 
 [node name="kernel" type="RigidBody3D"]
+mass = 35.501
+metadata/item_id = "kernel"
+metadata/item_name = "Ядро"
+metadata/item_max_stack = 10
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(0.2, 0, 0, 0, 0.2, 0, 0, 0, 0.2, 0, 0, 0)
 shape = SubResource("SphereShape3D_qrnk3")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1.8, 0, 0, 0, 1.8, 0, 0, 0, 1.8, 0, 0, 0)
+transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0, 0)
 mesh = SubResource("SphereMesh_fgeg2")

@@ -15,28 +15,22 @@ public partial class CannonController : RigidBody3D
     [Export] public string PushAction = "push_cannon";
     [Export] public string FireAction = "fire";
 
-    [ExportGroup("Player & Hand Settings")]
-    [Export] public string HeldAmmoMetaKey = "itemInHand";
-    [Export] public string HandSocketName = "HandAttachment";
-
     [ExportGroup("Cannon Settings")]
     [Export] public float LaunchImpulse = 85.0f;
     [Export] public float RecoilImpulse = 15.0f;
 
-    public bool IsLoaded { get; private set; } = false;
-    public string LoadedAmmoId { get; private set; } = string.Empty;
+    public bool IsLoaded => _loaded != null && IsInstanceValid(_loaded.Body) && !_loaded.Body.IsQueuedForDeletion();
+    public string LoadedAmmoId => IsLoaded ? _loaded.Info.Id : string.Empty;
 
     private readonly List<Node3D> _playersInZone = new();
     private Node3D _activeOperator = null;
-    private RigidBody3D _loadedProjectile = null;
-    private Node _originalLoaderPlayer = null;
-    private Node _originalHandParent = null;
-    private Transform3D _originalHandTransform = Transform3D.Identity;
-    private uint _originalCollisionLayer = 1;
-    private uint _originalCollisionMask = 1;
+    private PlayerItemInteraction.Entry _loaded;
 
     public override void _Ready()
     {
+        if (!InputMap.HasAction(LoadAction)) InputMap.AddAction(LoadAction);
+        if (InputMap.ActionGetEvents(LoadAction).Count == 0)
+            InputMap.ActionAddEvent(LoadAction, new InputEventKey { PhysicalKeycode = Key.F });
         InteractionZone.BodyEntered += OnBodyEntered;
         InteractionZone.BodyExited += OnBodyExited;
     }
@@ -62,6 +56,7 @@ public partial class CannonController : RigidBody3D
 
     public override void _Input(InputEvent @event)
     {
+        if (@event.IsEcho()) return;
         Node3D localPlayer = GetLocalPlayerInZone();
         if (localPlayer == null) return;
 
@@ -71,8 +66,21 @@ public partial class CannonController : RigidBody3D
 
         if (@event.IsActionPressed(LoadAction) && !isAiming && !isPushing)
         {
-            if (!IsLoaded) TryLoadCannon(localPlayer);
-            else UnloadCannon(localPlayer);
+            var items = localPlayer.GetNodeOrNull<PlayerItemInteraction>("PlayerItemInteraction");
+            if (items == null || !items.CanInteractWithCannon || !InteractionZone.OverlapsBody(localPlayer)) return;
+
+            bool toInventory = @event is InputEventWithModifiers modifiers && modifiers.ShiftPressed;
+            if (IsLoaded)
+            {
+                if (items.ReceiveKernelFromCannon(_loaded, toInventory)) _loaded = null;
+            }
+            else if (!toInventory)
+            {
+                _loaded = items.TakeKernelForCannon(MuzzlePoint);
+            }
+
+            GetViewport().SetInputAsHandled();
+            return;
         }
 
         if (@event.IsActionPressed(PushAction) && Mover != null && !isAiming)
@@ -109,102 +117,24 @@ public partial class CannonController : RigidBody3D
             Fire();
     }
 
-    private bool TryLoadCannon(Node3D loaderPlayer)
-    {
-        if (IsLoaded || loaderPlayer == null || MuzzlePoint == null || !loaderPlayer.HasMeta(HeldAmmoMetaKey))
-            return false;
-
-        string ammoId = loaderPlayer.GetMeta(HeldAmmoMetaKey).AsString();
-        if (string.IsNullOrEmpty(ammoId)) return false;
-
-        RigidBody3D projectile = FindProjectileInPlayer(loaderPlayer, ammoId);
-        if (projectile == null) return false;
-
-        _loadedProjectile = projectile;
-        _originalLoaderPlayer = loaderPlayer;
-        _originalHandParent = projectile.GetParent();
-        _originalHandTransform = projectile.Transform;
-        _originalCollisionLayer = projectile.CollisionLayer;
-        _originalCollisionMask = projectile.CollisionMask;
-
-        projectile.Reparent(GetTree().CurrentScene ?? GetTree().Root);
-        AddCollisionExceptionWith(projectile);
-
-        projectile.LinearVelocity = Vector3.Zero;
-        projectile.AngularVelocity = Vector3.Zero;
-        projectile.Freeze = true;
-        projectile.Visible = false;
-        projectile.ProcessMode = ProcessModeEnum.Disabled;
-        projectile.GlobalTransform = MuzzlePoint.GlobalTransform;
-
-        LoadedAmmoId = ammoId;
-        IsLoaded = true;
-        loaderPlayer.SetMeta(HeldAmmoMetaKey, string.Empty);
-        return true;
-    }
-
-    private bool UnloadCannon(Node3D unloaderPlayer)
-    {
-        if (!IsLoaded || unloaderPlayer == null) return false;
-
-        string currentHandItem = unloaderPlayer.HasMeta(HeldAmmoMetaKey)
-            ? unloaderPlayer.GetMeta(HeldAmmoMetaKey).AsString()
-            : string.Empty;
-
-        if (!string.IsNullOrEmpty(currentHandItem)) return false;
-
-        if (_loadedProjectile != null && IsInstanceValid(_loadedProjectile))
-        {
-            RemoveCollisionExceptionWith(_loadedProjectile);
-
-            if (unloaderPlayer == _originalLoaderPlayer && _originalHandParent != null && IsInstanceValid(_originalHandParent))
-            {
-                _loadedProjectile.Reparent(_originalHandParent);
-                _loadedProjectile.Transform = _originalHandTransform;
-            }
-            else
-            {
-                Node3D targetHand = unloaderPlayer.FindChild(HandSocketName, true, false) as Node3D;
-                _loadedProjectile.Reparent(targetHand ?? unloaderPlayer);
-                _loadedProjectile.Transform = Transform3D.Identity;
-            }
-
-            _loadedProjectile.LinearVelocity = Vector3.Zero;
-            _loadedProjectile.AngularVelocity = Vector3.Zero;
-            _loadedProjectile.Freeze = true;
-            _loadedProjectile.Visible = true;
-            _loadedProjectile.ProcessMode = ProcessModeEnum.Inherit;
-        }
-
-        unloaderPlayer.SetMeta(HeldAmmoMetaKey, LoadedAmmoId);
-        ClearLoadedState();
-        return true;
-    }
-
     private bool Fire()
     {
-        if (!IsLoaded || _loadedProjectile == null || !IsInstanceValid(_loadedProjectile) || MuzzlePoint == null)
-            return false;
+        var scene = GetTree().CurrentScene;
+        if (!IsLoaded || !IsInstanceValid(MuzzlePoint) || scene == null) return false;
 
-        RigidBody3D projectile = _loadedProjectile;
+        RigidBody3D projectile = _loaded.Body;
         Vector3 forwardDir = -MuzzlePoint.GlobalTransform.Basis.Z.Normalized();
-
-        projectile.GlobalTransform = MuzzlePoint.GlobalTransform;
+        var pose = new Transform3D(_loaded.WorldBasis, MuzzlePoint.GlobalPosition);
+        AddCollisionExceptionWith(projectile);
+        PlayerItemInteraction.RestoreWorldBody(_loaded, scene, pose);
         projectile.LinearVelocity = Vector3.Zero;
         projectile.AngularVelocity = Vector3.Zero;
-        projectile.CollisionLayer = _originalCollisionLayer == 0 ? 1u : _originalCollisionLayer;
-        projectile.CollisionMask = _originalCollisionMask == 0 ? 1u : _originalCollisionMask;
-
-        projectile.Visible = true;
-        projectile.ProcessMode = ProcessModeEnum.Inherit;
-        projectile.Freeze = false;
-        projectile.Sleeping = false;
 
         projectile.ApplyCentralImpulse(forwardDir * LaunchImpulse);
         ApplyCentralImpulse(-forwardDir * RecoilImpulse);
 
         RestoreCollisionLater(projectile);
-        ClearLoadedState();
+        _loaded = null;
         return true;
     }
 
@@ -225,16 +155,6 @@ public partial class CannonController : RigidBody3D
         return null;
     }
 
-    private void ClearLoadedState()
-    {
-        _loadedProjectile = null;
-        _originalLoaderPlayer = null;
-        _originalHandParent = null;
-        _originalHandTransform = Transform3D.Identity;
-        LoadedAmmoId = string.Empty;
-        IsLoaded = false;
-    }
-
     private async void RestoreCollisionLater(RigidBody3D projectile)
     {
         await ToSignal(GetTree().CreateTimer(0.2f), SceneTreeTimer.SignalName.Timeout);
@@ -242,22 +162,5 @@ public partial class CannonController : RigidBody3D
             RemoveCollisionExceptionWith(projectile);
     }
 
-    private RigidBody3D FindProjectileInPlayer(Node playerRoot, string ammoId)
-    {
-        RigidBody3D fallback = null;
-        foreach (Node child in playerRoot.FindChildren("*", "RigidBody3D", true, false))
-        {
-            if (child is RigidBody3D rb && rb != playerRoot)
-            {
-                if (rb.Name == ammoId ||
-                    (rb.HasMeta("id") && rb.GetMeta("id").AsString() == ammoId) ||
-                    (rb.HasMeta("itemId") && rb.GetMeta("itemId").AsString() == ammoId))
-                {
-                    return rb;
-                }
-                fallback ??= rb;
-            }
-        }
-        return fallback;
-    }
+
 }

@@ -117,8 +117,6 @@ script = ExtResource("2_23j6s")
 CannonBody = NodePath("..")
 FrontLeftWheelPivot = NodePath("../WheelVisuals/FrontLeftPivot")
 FrontRightWheelPivot = NodePath("../WheelVisuals/FrontRightPivot")
-BrakeAction = "move_back"
-PushForce = 700.0
 BrakeForce = 1000.0
 
 [node name="blw" type="CollisionShape3D" parent="."]
