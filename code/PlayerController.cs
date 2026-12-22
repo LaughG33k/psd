@@ -14,7 +14,20 @@ public partial class PlayerController : RigidBody3D
 	[Export] public float CrouchSpeed = 3.0f;
 	[Export] public float Acceleration = 50.0f;
 	[Export] public float Deceleration = 40.0f;
-	[Export] public float JumpImpulse = 6.5f;
+	[Export] public float JumpImpulse = 6.5f;               // НЕ используется (оставлен, чтобы сцена player.tscn не ругалась на неизвестное свойство); высота прыжка — JumpHeight
+	[Export] public float JumpHeight = 1.15f;              // вершина прыжка на суше / палубе (Space, когда не под водой), м
+	[Export] public float JumpGravity = 30.0f;             // гравитация на подъёме прыжка, м/с² (стартовая скорость = sqrt(2 * JumpGravity * JumpHeight))
+	[Export] public float JumpFallGravity = 40.0f;         // гравитация на спуске после прыжка, м/с²
+	[Export] public float JumpTime = 0.22f;                // НЕ используется (оставлен от прошлой версии, чтобы сцена не ругалась)
+
+	[ExportCategory("Swimming (Dive / Surface)")]
+	[Export] public float DiveSpeed = 2.4f;                  // скорость ныряния, м/с вниз
+	[Export] public float SurfaceSpeed = 2.8f;               // скорость всплытия, м/с вверх
+	[Export] public float VerticalSwimAcceleration = 25.0f;  // разгон по вертикали в воде
+	[Export] public string DiveAction = "crouch";            // кнопка ныряния (по умолчанию C)
+	[Export] public string SurfaceAction = "jump";           // кнопка всплытия (по умолчанию Space)
+	[Export] public float SurfaceHopSpeed = 3.4f;            // выпрыг у поверхности воды (Space, когда не под водой), м/с вверх
+	[Export] public float SurfaceHopTime = 0.5f;             // сколько держится подъём выпрыга, с
 
 	[ExportCategory("Crouch Settings")]
 	[Export] public Node3D CameraPivot; // Если оставить пустым, скрипт сам найдет дочернюю Camera3D
@@ -34,6 +47,11 @@ public partial class PlayerController : RigidBody3D
 	private float _targetYaw = 0.0f;
 	private Vector3 _moveDirection = Vector3.Zero;
 	private bool _jumpRequested = false;
+	private bool _jumping = false;   // идёт прыжок с суши: вертикаль ведём сами
+	private float _jumpVelY = 0f;    // текущая вертикальная скорость прыжка, м/с
+
+	// Плавание: вся водная физика игрока живёт там
+	private PlayerMovementInWater _waterMovement;
 
 	private bool _isCrouching = false;
 	private float _standingHeight;
@@ -74,6 +92,9 @@ public partial class PlayerController : RigidBody3D
 		{
 			_standingCameraY = CameraPivot.Position.Y;
 		}
+
+		// 4. Плавание в воде (ныряние / всплытие / ход)
+		_waterMovement = new PlayerMovementInWater(this);
 	}
 
 	private void SetupRigidBodyPhysics()
@@ -193,6 +214,12 @@ public partial class PlayerController : RigidBody3D
 		return HasMeta("is_driving_boat") && GetMeta("is_driving_boat").AsBool();
 	}
 
+	/// <summary>Игрок сейчас в воде (ступни ниже поверхности) — по метке WaterZone.</summary>
+	public bool IsInWater()
+	{
+		return HasMeta("in_water") && GetMeta("in_water").AsBool();
+	}
+
 	public override void _PhysicsProcess(double delta)
 	{
 		if (IsControlLocked())
@@ -224,68 +251,97 @@ public partial class PlayerController : RigidBody3D
 		bool isGrounded = IsOnGroundArea();
 		Vector3 floorNormal = GetFloorNormal(state);
 
-		// <-- 2. ОБНОВЛЁННЫЙ БЛОК ДВИЖЕНИЯ С УЧЁТОМ ВОДЫ
-		bool inWater = HasMeta("in_water") && (bool)GetMeta("in_water");
-		Vector3 currentVel = state.LinearVelocity;
-		Vector3 moveDir = _moveDirection.Normalized();
-		float currentMaxSpeed = inWater ? SwimSpeed : (_isCrouching ? CrouchSpeed : MoveSpeed);
+		bool inWater = IsInWater();
 
 		if (inWater)
 		{
-		// Компенсируем гравитацию, чтобы она не тянула игрока на дно
-					state.ApplyCentralForce(-state.TotalGravity * Mass);
-
-					// Применяем скорость всплытия от WaterZone
-					float targetBuoyancyY = HasMeta("water_buoyancy_vel") ? (float)GetMeta("water_buoyancy_vel") : 0.0f;
-					// Стоя на дне/палубе, вниз не тянем: иначе игрока вжимает в опору и он не может выпрыгнуть
-					if (isGrounded && targetBuoyancyY < 0.0f) targetBuoyancyY = 0.0f;
-					currentVel.Y = Mathf.MoveToward(currentVel.Y, targetBuoyancyY, 25.0f * state.Step);
-
-					if (moveDir != Vector3.Zero)
-					{
-						Vector3 targetHoriz = moveDir * currentMaxSpeed;
-						currentVel.X = Mathf.MoveToward(currentVel.X, targetHoriz.X, (Acceleration * 0.25f) * state.Step);
-						currentVel.Z = Mathf.MoveToward(currentVel.Z, targetHoriz.Z, (Acceleration * 0.25f) * state.Step);
-					}
-					else
-					{
-						currentVel.X = Mathf.MoveToward(currentVel.X, 0.0f, (Deceleration * 0.2f) * state.Step);
-						currentVel.Z = Mathf.MoveToward(currentVel.Z, 0.0f, (Deceleration * 0.2f) * state.Step);
-					}
-		}
-		else if (isGrounded)
-		{
-			Vector3 slopeDirection = moveDir.Slide(floorNormal).Normalized();
-
-			if (moveDir != Vector3.Zero)
-			{
-				Vector3 targetVel = slopeDirection * currentMaxSpeed;
-				currentVel = currentVel.MoveToward(targetVel, Acceleration * state.Step);
-			}
-			else
-			{
-				currentVel = currentVel.MoveToward(Vector3.Zero, Deceleration * state.Step);
-				state.ApplyCentralForce(-state.TotalGravity * Mass);
-			}
+			// 3a. Плавание: гашение гравитации, плавучесть, ход, ныряние (crouch) и всплытие (jump)
+			_jumping = false; // в воде прыжок с суши не дожимаем — там своё всплытие / выпрыг
+			_jumpVelY = 0f;
+			SyncWaterMovement();
+			_waterMovement.ProcessWaterMovement(state, _moveDirection, isGrounded, _jumpRequested);
 		}
 		else
 		{
-			if (moveDir != Vector3.Zero)
+			_waterMovement?.CancelHop(); // вышли из воды — незаконченный выпрыг сбрасываем
+
+			// 3b. Суша: земля / воздух
+			Vector3 currentVel = state.LinearVelocity;
+			Vector3 moveDir = _moveDirection.Normalized();
+			float currentMaxSpeed = _isCrouching ? CrouchSpeed : MoveSpeed;
+
+			if (isGrounded)
 			{
-				Vector3 targetHoriz = moveDir * currentMaxSpeed;
-				currentVel.X = Mathf.MoveToward(currentVel.X, targetHoriz.X, (Acceleration * 0.5f) * state.Step);
-				currentVel.Z = Mathf.MoveToward(currentVel.Z, targetHoriz.Z, (Acceleration * 0.5f) * state.Step);
+				Vector3 slopeDirection = moveDir.Slide(floorNormal).Normalized();
+
+				if (moveDir != Vector3.Zero)
+				{
+					Vector3 targetVel = slopeDirection * currentMaxSpeed;
+					currentVel = currentVel.MoveToward(targetVel, Acceleration * state.Step);
+				}
+				else
+				{
+					currentVel = currentVel.MoveToward(Vector3.Zero, Deceleration * state.Step);
+					state.ApplyCentralForce(-state.TotalGravity * Mass);
+				}
 			}
+			else
+			{
+				if (moveDir != Vector3.Zero)
+				{
+					Vector3 targetHoriz = moveDir * currentMaxSpeed;
+					currentVel.X = Mathf.MoveToward(currentVel.X, targetHoriz.X, (Acceleration * 0.5f) * state.Step);
+					currentVel.Z = Mathf.MoveToward(currentVel.Z, targetHoriz.Z, (Acceleration * 0.5f) * state.Step);
+				}
+			}
+
+			state.LinearVelocity = currentVel;
 		}
 
-		state.LinearVelocity = currentVel;
-
-		// 4. Прыжок
-		if (_jumpRequested && isGrounded && !HasCeilingAbove())
+		// 4. Прыжок на суше / палубе (в воде Space — это всплытие/выпрыг, см. PlayerMovementInWater).
+		//    Импульс внутри _IntegrateForces перетирается присвоением LinearVelocity, а гравитация сцены
+		//    у игрока усилена (gravity_scale = 9.8 -> ~96 м/с²), поэтому вертикаль прыжка ведём сами:
+		//    стартовая скорость — из нужной высоты, дальше своя гравитация на подъёме и на спуске.
+		if (_jumpRequested && isGrounded && !inWater && !HasCeilingAbove() && !_jumping)
 		{
-			Jump();
+			_jumping = true;
+			_jumpVelY = Mathf.Sqrt(2f * JumpGravity * JumpHeight); // ровно на JumpHeight вверх
 		}
 		_jumpRequested = false;
+
+		if (_jumping)
+		{
+			_jumpVelY -= (_jumpVelY > 0f ? JumpGravity : JumpFallGravity) * (float)state.Step;
+			if (_jumpVelY > 0f && HasCeilingAbove()) _jumpVelY = 0f; // стукнулись головой — дальше вниз
+
+			Vector3 jumpVel = state.LinearVelocity;
+			jumpVel.Y = _jumpVelY;
+			state.LinearVelocity = jumpVel;
+
+			if (isGrounded && _jumpVelY <= 0f)
+			{
+				// приземлились — дальше обычная физика
+				_jumping = false;
+				_jumpVelY = 0f;
+			}
+		}
+	}
+
+	/// <summary>Переносит настройки из инспектора в модуль плавания (можно менять значения на лету).</summary>
+	private void SyncWaterMovement()
+	{
+		if (_waterMovement == null) _waterMovement = new PlayerMovementInWater(this);
+
+		_waterMovement.SwimSpeed = SwimSpeed;
+		_waterMovement.DiveSpeed = DiveSpeed;
+		_waterMovement.SurfaceSpeed = SurfaceSpeed;
+		_waterMovement.VerticalAcceleration = VerticalSwimAcceleration;
+		_waterMovement.WaterAcceleration = Acceleration * 0.25f;
+		_waterMovement.WaterDeceleration = Deceleration * 0.2f;
+		_waterMovement.DiveAction = DiveAction;
+		_waterMovement.SurfaceAction = SurfaceAction;
+		_waterMovement.SurfaceHopSpeed = SurfaceHopSpeed;
+		_waterMovement.SurfaceHopTime = SurfaceHopTime;
 	}
 
 	private bool IsOnGroundArea()
@@ -320,7 +376,11 @@ public partial class PlayerController : RigidBody3D
 	{
 		if (_capsuleShape == null) return;
 
-		if (Input.IsActionPressed("crouch"))
+		bool inWater = IsInWater();
+
+		// В воде crouch — это кнопка ныряния (PlayerMovementInWater), поэтому присед там не включаем:
+		// иначе капсула сжимается, камера проваливается, а грести и нырять это не помогает.
+		if (Input.IsActionPressed("crouch") && !inWater)
 		{
 			_isCrouching = true;
 		}
@@ -359,7 +419,7 @@ public partial class PlayerController : RigidBody3D
 		if (Input.IsActionPressed("move_back")) MoveBack();
 		if (Input.IsActionPressed("move_right")) MoveRight();
 		if (Input.IsActionPressed("move_left")) MoveLeft();
-		if (Input.IsActionJustPressed("jump")) _jumpRequested = true;
+		if (Input.IsActionJustPressed(SurfaceAction)) _jumpRequested = true;
 	}
 
 	public void MoveForward() => _moveDirection += -Player.GlobalTransform.Basis.Z;
@@ -369,6 +429,8 @@ public partial class PlayerController : RigidBody3D
 
 	public void Jump()
 	{
-		Player.ApplyCentralImpulse(Vector3.Up * JumpImpulse);
+		// Сам прыжок ведётся в _IntegrateForces (блок 4): здесь только запрос.
+		// Импульс внутри _IntegrateForces перетирался присвоением LinearVelocity, поэтому не работал.
+		_jumpRequested = true;
 	}
 }

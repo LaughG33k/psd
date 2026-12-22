@@ -32,6 +32,9 @@ script = ExtResource("1_boat")
 HelmZone = NodePath("HelmZone")
 ThrusterPoint = NodePath("ThrusterPoint")
 PlayerSeat = NodePath("PlayerSeat")
+UprightStrength = 3.5
+TiltDamping = 0.8
+MaxTiltRate = 2.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_hull")
