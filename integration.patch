@@ -1,0 +1,107 @@
+diff --git a/prefabs/player.tscn b/prefabs/player.tscn
+--- a/prefabs/player.tscn
++++ b/prefabs/player.tscn
+@@ -1,10 +1,11 @@
+-[gd_scene load_steps=5 format=3 uid="uid://bjdy6gkd8tdau"]
++[gd_scene load_steps=6 format=3 uid="uid://bjdy6gkd8tdau"]
+ 
+ [ext_resource type="PackedScene" uid="uid://cbwxcn5tt85ot" path="res://gltf/Barbarian.glb" id="1_4flbx"]
+ [ext_resource type="Script" uid="uid://ow64u64yowkh" path="res://code/PlayerController.cs" id="1_i3pqv"]
+ [ext_resource type="Script" uid="uid://bbdaye4hxvqb6" path="res://code/Camera.cs" id="3_i3pqv"]
++[ext_resource type="Script" path="res://code/items/PlayerItemInteraction.cs" id="4_items"]
+ 
+ [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_onrkg"]
+ friction = 0.5
+@@ -30,3 +31,6 @@
+ [node name="Camera3D" type="Camera3D" parent="."]
+ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.849)
+ script = ExtResource("3_i3pqv")
++
++[node name="PlayerItemInteraction" type="Node" parent="."]
++script = ExtResource("4_items")
+diff --git a/node_3d.tscn b/node_3d.tscn
+--- a/node_3d.tscn
++++ b/node_3d.tscn
+@@ -3,6 +3,6 @@
+ [ext_resource type="Script" uid="uid://c2hjgmhovmg40" path="res://code/ObjectWorker.cs" id="1_a0tk4"]
+ [ext_resource type="PackedScene" uid="uid://viji08du71jr" path="res://prefabs/water_area.tscn" id="2_jka67"]
+ [ext_resource type="PackedScene" uid="uid://bjdy6gkd8tdau" path="res://prefabs/player.tscn" id="2_noarx"]
+-[ext_resource type="Script" uid="uid://bldenp5v3c76l" path="res://godot_inventory_ui/InventoryDemo.cs" id="3_a0tk4"]
++[ext_resource type="PackedScene" path="res://prefabs/items/pickup_crate.tscn" id="3_pickup"]
+ [ext_resource type="PackedScene" uid="uid://cf5rnaw50dogj" path="res://cannon.tscn" id="4_r3fl7"]
+ [ext_resource type="PackedScene" uid="uid://bi5x54to1w4ob" path="res://prefabs/boat.tscn" id="6_i5arm"]
+@@ -68,10 +68,16 @@
+ [node name="WorldActions" type="Node3D" parent="."]
+ metadata/AllowPlayerMove = true
+ metadata/InvetoryOpenClose = false
+ 
+-[node name="Node3D" type="Node3D" parent="."]
+-script = ExtResource("3_a0tk4")
+-
+ [node name="player" parent="." instance=ExtResource("2_noarx")]
+ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.28568, 1, -1)
++
++[node name="PickupCrateA" parent="." instance=ExtResource("3_pickup")]
++position = Vector3(46.65, 0.55, -3.6)
++
++[node name="PickupCrateB" parent="." instance=ExtResource("3_pickup")]
++position = Vector3(47.3, 0.55, -3.6)
++
++[node name="PickupCrateC" parent="." instance=ExtResource("3_pickup")]
++position = Vector3(47.95, 0.55, -3.6)
+ 
+ [node name="RigidBody3D" parent="." instance=ExtResource("4_r3fl7")]
+diff --git a/godot_inventory_ui/InventoryGrid.cs b/godot_inventory_ui/InventoryGrid.cs
+--- a/godot_inventory_ui/InventoryGrid.cs
++++ b/godot_inventory_ui/InventoryGrid.cs
+@@ -10,6 +10,7 @@
+     [Export] public int Rows { get; set; } = 5;
+     [Export] public Vector2 SlotSize { get; set; } = new Vector2(74, 74);
+     [Export] public Theme InventoryTheme { get; set; }
++    public bool SelectOnly { get; set; }
+ 
+     private readonly List<InventorySlotData> _slots = new();
+@@ -31,6 +32,7 @@
+         var panel = new PanelContainer { Name = "InventoryPanel", CustomMinimumSize = new Vector2(440, 520) };
+         if (InventoryTheme != null) panel.Theme = InventoryTheme;
+         AddChild(panel);
++        if (SelectOnly) panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+ 
+         var margin = new MarginContainer();
+@@ -81,8 +83,20 @@
+         _selectedLabel.AddThemeColorOverride("font_color", new Color("#87a9c7"));
+         root.AddChild(_selectedLabel);
+     }
+ 
++    public void AddFooter(Control control) => _selectedLabel.GetParent().AddChild(control);
++
+     private void OnSlotPressed(int index, bool removeOne)
+     {
++        if (SelectOnly)
++        {
++            if (!removeOne)
++            {
++                _selectedIndex = index;
++                RefreshUi();
++                EmitSignal(SignalName.SlotSelected, index);
++            }
++            return;
++        }
+         if (removeOne)
+@@ -234,4 +248,6 @@
+         if (_capacityLabel != null) _capacityLabel.Text = $"{used} / {Capacity}";
+-        if (_selectedLabel != null) _selectedLabel.Text = _selectedIndex < 0 ? "ЛКМ: выбрать и поменять местами  •  ПКМ: убрать 1" : $"Выбран слот {_selectedIndex + 1} — выберите второй слот";
++        if (_selectedLabel != null) _selectedLabel.Text = SelectOnly
++            ? (_selectedIndex < 0 ? "Выберите предмет мышью" : $"Выбран слот {_selectedIndex + 1}")
++            : (_selectedIndex < 0 ? "ЛКМ: выбрать и поменять местами  •  ПКМ: убрать 1" : $"Выбран слот {_selectedIndex + 1} — выберите второй слот");
+     }
+ }
+diff --git a/code/ObjectWorker.cs b/code/ObjectWorker.cs
+--- a/code/ObjectWorker.cs
++++ b/code/ObjectWorker.cs
+@@ -25,5 +25,5 @@
+-        _objPool = new ObjectPool(this, "/Users/user/psfd/prefabs");
++        _objPool = new ObjectPool(this, "res://prefabs");
+ 
+         _objPool.CreateObj("cube", 50);
+         _objPool.CreateObj("kernel", 100);

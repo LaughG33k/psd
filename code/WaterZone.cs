@@ -77,6 +77,7 @@ public partial class WaterZone : Area3D
 		if (!IsInstanceValid(rb) || _bodies.ContainsKey(rb)) return;
 		_bodies[rb] = AnalyzeShape(rb);
 
+
 		if (rb.IsInGroup("player"))
 		{
 			// Реальное состояние воды выставит _PhysicsProcess по фактическому погружению ступней

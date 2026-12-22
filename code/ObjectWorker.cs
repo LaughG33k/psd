@@ -24,7 +24,7 @@ public partial class ObjectWorker: Node3D {
             isActive = false
         };
 
-        _objPool = new ObjectPool(this, "/Users/user/psfd/prefabs");
+        _objPool = new ObjectPool(this, "res://prefabs");
 
         _objPool.CreateObj("cube", 50);
         _objPool.CreateObj("kernel", 100);

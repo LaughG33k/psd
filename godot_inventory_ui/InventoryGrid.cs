@@ -11,6 +11,7 @@ public partial class InventoryGrid : Control
     [Export] public int Rows { get; set; } = 5;
     [Export] public Vector2 SlotSize { get; set; } = new Vector2(74, 74);
     [Export] public Theme InventoryTheme { get; set; }
+    public bool SelectOnly { get; set; }
 
     private readonly List<InventorySlotData> _slots = new();
     private readonly List<Button> _slotButtons = new();
@@ -33,6 +34,7 @@ public partial class InventoryGrid : Control
         var panel = new PanelContainer { Name = "InventoryPanel", CustomMinimumSize = new Vector2(440, 520) };
         if (InventoryTheme != null) panel.Theme = InventoryTheme;
         AddChild(panel);
+        if (SelectOnly) panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         var margin = new MarginContainer();
         margin.AddThemeConstantOverride("margin_left", 18);
@@ -83,8 +85,20 @@ public partial class InventoryGrid : Control
         root.AddChild(_selectedLabel);
     }
 
+    public void AddFooter(Control control) => _selectedLabel.GetParent().AddChild(control);
+
     private void OnSlotPressed(int index, bool removeOne)
     {
+        if (SelectOnly)
+        {
+            if (!removeOne)
+            {
+                _selectedIndex = index;
+                RefreshUi();
+                EmitSignal(SignalName.SlotSelected, index);
+            }
+            return;
+        }
         if (removeOne)
         {
             var slot = GetSlot(index);
@@ -268,6 +282,8 @@ public partial class InventoryGrid : Control
             if (!slot.IsEmpty) used++;
         }
         if (_capacityLabel != null) _capacityLabel.Text = $"{used} / {Capacity}";
-        if (_selectedLabel != null) _selectedLabel.Text = _selectedIndex < 0 ? "ЛКМ: выбрать и поменять местами  •  ПКМ: убрать 1" : $"Выбран слот {_selectedIndex + 1} — выберите второй слот";
+        if (_selectedLabel != null) _selectedLabel.Text = SelectOnly
+            ? (_selectedIndex < 0 ? "Выберите предмет мышью" : $"Выбран слот {_selectedIndex + 1}")
+            : (_selectedIndex < 0 ? "ЛКМ: выбрать и поменять местами  •  ПКМ: убрать 1" : $"Выбран слот {_selectedIndex + 1} — выберите второй слот");
     }
 }
