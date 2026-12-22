@@ -1,0 +1,53 @@
+[gd_scene load_steps=7 format=3 uid="uid://ci66hduv502kh"]
+
+[ext_resource type="Shader" uid="uid://56gwof1dlqx" path="res://code/shader/gta4_mobile_water.gdshader" id="1_ewrtd"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_ewrtd"]
+seed = 10
+frequency = 0.06
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_4balm"]
+width = 256
+height = 256
+noise = SubResource("FastNoiseLite_ewrtd")
+seamless = true
+as_normal_map = true
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_a74av"]
+width = 256
+height = 256
+noise = SubResource("FastNoiseLite_ewrtd")
+seamless = true
+as_normal_map = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_a74av"]
+render_priority = 0
+shader = ExtResource("1_ewrtd")
+shader_parameter/shallow_color = Color(0.08, 0.24, 0.28, 0.85)
+shader_parameter/deep_color = Color(0.01, 0.06, 0.11, 0.98)
+shader_parameter/foam_color = Color(0.75, 0.82, 0.85, 1)
+shader_parameter/fresnel_power = 4.0
+shader_parameter/sky_reflection_color = Color(0.35, 0.45, 0.52, 1)
+shader_parameter/wave_speed = 1.2
+shader_parameter/wave_height = 0.30000001425
+shader_parameter/wave_frequency = 0.80000003474012
+shader_parameter/normal_map_1 = SubResource("NoiseTexture2D_4balm")
+shader_parameter/normal_map_2 = SubResource("NoiseTexture2D_a74av")
+shader_parameter/normal_scale = 0.6
+shader_parameter/uv_scale = 0.15
+shader_parameter/wind_dir_1 = Vector2(0.03, 0.02)
+shader_parameter/wind_dir_2 = Vector2(-0.02, 0.04)
+shader_parameter/depth_fade_distance = 3.5
+shader_parameter/foam_distance = 0.45
+shader_parameter/foam_cutoff = 0.5
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_45g8t"]
+lightmap_size_hint = Vector2i(502, 502)
+material = SubResource("ShaderMaterial_a74av")
+size = Vector2(50, 50)
+subdivide_width = 64
+subdivide_depth = 64
+
+[node name="MeshInstance3D" type="MeshInstance3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6743319, 0)
+mesh = SubResource("PlaneMesh_45g8t")

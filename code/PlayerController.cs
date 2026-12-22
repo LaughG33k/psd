@@ -10,6 +10,7 @@ public partial class PlayerController : RigidBody3D
 
 	[ExportCategory("Movement Settings")]
 	[Export] public float MoveSpeed = 6.0f;
+	[Export] public float SwimSpeed = 2.6f; // <-- 1. ДОБАВЛЕНА СКОРОСТЬ ПЛАВАНИЯ
 	[Export] public float CrouchSpeed = 3.0f;
 	[Export] public float Acceleration = 50.0f;
 	[Export] public float Deceleration = 40.0f;
@@ -44,20 +45,15 @@ public partial class PlayerController : RigidBody3D
 
 	public override void _Ready()
 	{
-
 		AddToGroup("player");
-		
-		_scNodeFinder = new SceneNodeFinder(this);
 
+		_scNodeFinder = new SceneNodeFinder(this);
 		_wrldActions = _scNodeFinder.GetNode3D("WorldActions");
 
 		if (_wrldActions == null) {
+
 			return;
 		}
-
-		
-
-
 		if (Player == null) Player = this;
 
 		_targetYaw = Player.Rotation.Y;
@@ -104,7 +100,6 @@ public partial class PlayerController : RigidBody3D
 
 	private void SetupCollidersAndDetectors()
 	{
-		// Ищем существующий CollisionShape3D или создаем новый
 		_playerCollider = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
 		if (_playerCollider == null)
 		{
@@ -125,7 +120,6 @@ public partial class PlayerController : RigidBody3D
 				Height = PlayerHeight,
 				Radius = PlayerRadius
 			};
-			// Ставим центр капсулы так, чтобы ноги находились ровно в Y = 0
 			_playerCollider.Position = new Vector3(0, PlayerHeight * 0.5f, 0);
 		}
 
@@ -133,16 +127,14 @@ public partial class PlayerController : RigidBody3D
 		_standingHeight = _capsuleShape.Height;
 		_standingColliderY = _playerCollider.Position.Y;
 
-		// Вычисляем нижнюю и верхнюю Y-координаты капсулы
 		float bottomY = _standingColliderY - (_standingHeight * 0.5f);
 		float topY = _standingColliderY + (_standingHeight * 0.5f);
 
-		// --- Создаем GroundDetector (Area3D под ногами) ---
 		_groundDetector = new Area3D
 		{
 			Name = "GroundDetector",
-			CollisionLayer = 0, // Никому не мешает
-			CollisionMask = 1   // Видит только 1-й слой (пол/землю), игнорируя самого игрока
+			CollisionLayer = 0,
+			CollisionMask = 1
 		};
 		AddChild(_groundDetector);
 
@@ -151,14 +143,13 @@ public partial class PlayerController : RigidBody3D
 			Shape = new CylinderShape3D
 			{
 				Height = 0.14f,
-				Radius = PlayerRadius * 0.85f // Чуть уже капсулы, чтобы не цеплять стены
+				Radius = PlayerRadius * 0.85f
 			},
 			Position = new Vector3(0, bottomY, 0)
 		};
 		_groundDetector.AddChild(groundShape);
 
-		// --- Создаем CeilingDetector (Area3D над головой в зоне приседа) ---
-		float crouchDrop = _standingHeight * (1.0f - CrouchHeightRatio); // Те самые 35% высоты
+		float crouchDrop = _standingHeight * (1.0f - CrouchHeightRatio);
 
 		_ceilingDetector = new Area3D
 		{
@@ -175,7 +166,6 @@ public partial class PlayerController : RigidBody3D
 				Height = crouchDrop,
 				Radius = PlayerRadius * 0.85f
 			},
-			// Размещаем цилиндр ровно в той зоне, которую освобождает голова при приседании
 			Position = new Vector3(0, topY - (crouchDrop * 0.5f), 0)
 		};
 		_ceilingDetector.AddChild(ceilingShape);
@@ -195,10 +185,8 @@ public partial class PlayerController : RigidBody3D
 
 	public override void _PhysicsProcess(double delta)
 	{
-
 		if (HasMeta("is_pushing_cannon")) return;
 
-		
 		_moveDirection = Vector3.Zero;
 		InputHandler();
 		Crouch((float)delta);
@@ -207,6 +195,7 @@ public partial class PlayerController : RigidBody3D
 	public override void _IntegrateForces(PhysicsDirectBodyState3D state)
 	{
 		if (HasMeta("is_pushing_cannon")) return;
+
 		// 1. Поворот мышью через физику
 		float angleDiff = Mathf.AngleDifference(Player.Rotation.Y, _targetYaw);
 		Vector3 angVel = state.AngularVelocity;
@@ -219,12 +208,34 @@ public partial class PlayerController : RigidBody3D
 		bool isGrounded = IsOnGroundArea();
 		Vector3 floorNormal = GetFloorNormal(state);
 
-		// 3. Движение по плоскости и склонам
+		// <-- 2. ОБНОВЛЁННЫЙ БЛОК ДВИЖЕНИЯ С УЧЁТОМ ВОДЫ
+		bool inWater = HasMeta("in_water") && (bool)GetMeta("in_water");
 		Vector3 currentVel = state.LinearVelocity;
 		Vector3 moveDir = _moveDirection.Normalized();
-		float currentMaxSpeed = _isCrouching ? CrouchSpeed : MoveSpeed;
+		float currentMaxSpeed = inWater ? SwimSpeed : (_isCrouching ? CrouchSpeed : MoveSpeed);
 
-		if (isGrounded)
+		if (inWater)
+		{
+		// Компенсируем гравитацию, чтобы она не тянула игрока на дно
+					state.ApplyCentralForce(-state.TotalGravity * Mass);
+
+					// Применяем скорость всплытия от WaterZone
+					float targetBuoyancyY = HasMeta("water_buoyancy_vel") ? (float)GetMeta("water_buoyancy_vel") : 0.0f;
+					currentVel.Y = Mathf.MoveToward(currentVel.Y, targetBuoyancyY, 25.0f * state.Step);
+
+					if (moveDir != Vector3.Zero)
+					{
+						Vector3 targetHoriz = moveDir * currentMaxSpeed;
+						currentVel.X = Mathf.MoveToward(currentVel.X, targetHoriz.X, (Acceleration * 0.25f) * state.Step);
+						currentVel.Z = Mathf.MoveToward(currentVel.Z, targetHoriz.Z, (Acceleration * 0.25f) * state.Step);
+					}
+					else
+					{
+						currentVel.X = Mathf.MoveToward(currentVel.X, 0.0f, (Deceleration * 0.2f) * state.Step);
+						currentVel.Z = Mathf.MoveToward(currentVel.Z, 0.0f, (Deceleration * 0.2f) * state.Step);
+					}
+		}
+		else if (isGrounded)
 		{
 			Vector3 slopeDirection = moveDir.Slide(floorNormal).Normalized();
 
