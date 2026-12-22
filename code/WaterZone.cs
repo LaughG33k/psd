@@ -79,7 +79,8 @@ public partial class WaterZone : Area3D
 
 		if (rb.IsInGroup("player"))
 		{
-			rb.SetMeta("in_water", true);
+			// Реальное состояние воды выставит _PhysicsProcess по фактическому погружению ступней
+			rb.SetMeta("in_water", false);
 			_playerBody = rb;
 			// Рекурсивно ищем активную камеру внутри игрока
 			_playerCamera = FindCameraRecursive(rb) ?? GetViewport().GetCamera3D();
@@ -167,8 +168,11 @@ public partial class WaterZone : Area3D
 			float ratio = submergedSum / data.Points.Length;
 			if (isPlayer)
 			{
-				float targetUpVel = (ratio - PlayerSubmersion) * PlayerBuoyancySpeed;
-				body.SetMeta("water_buoyancy_vel", targetUpVel);
+				// Вода действует на игрока только когда его ступни реально ниже поверхности.
+				// Стоит на палубе/берегу выше воды -> ratio = 0 -> in_water = false, обычная ходьба.
+				// Никаких внешних меток-«выключателей» (on_boat и т.п.) — залипнуть нечему.
+				body.SetMeta("in_water", ratio > 0.001f);
+				body.SetMeta("water_buoyancy_vel", (ratio - PlayerSubmersion) * PlayerBuoyancySpeed);
 			}
 			else if (ratio > 0f)
 			{
@@ -179,6 +183,31 @@ public partial class WaterZone : Area3D
 		}
 		toRemove?.ForEach(b => _bodies.Remove(b));
 	}
+
+	// ==================== Публичный API для лодок, кораблей, буёв и т.п. ====================
+
+	/// <summary>Y-координата поверхности воды (с учётом волны) в данной точке мира.</summary>
+	public float GetSurfaceY(Vector3 worldPosition) => _baseWaterY + GetWaveY(worldPosition.X, worldPosition.Z, _time);
+
+	/// <summary>Глубина погружения точки: положительное значение — точка под поверхностью воды.</summary>
+	public float GetSubmersion(Vector3 worldPosition) => GetSurfaceY(worldPosition) - worldPosition.Y;
+
+	/// <summary>Находится ли точка внутри объёма воды и ниже её поверхности.</summary>
+	public bool IsPointInWater(Vector3 worldPosition)
+	{
+		if (GetSubmersion(worldPosition) <= 0f) return false;
+
+		if (_waterCollider != null && _waterCollider.Shape is BoxShape3D box)
+		{
+			Vector3 local = _waterCollider.GlobalTransform.AffineInverse() * worldPosition;
+			Vector3 half = box.Size * 0.5f;
+			if (Mathf.Abs(local.X) > half.X || Mathf.Abs(local.Z) > half.Z) return false;
+		}
+		return true;
+	}
+
+	/// <summary>Зарегистрировано ли тело в этой зоне (оно физически плавает: выталкивание, сопротивление, течение).</summary>
+	public bool ContainsBody(RigidBody3D body) => body != null && _bodies.ContainsKey(body);
 
 	private BodyData AnalyzeShape(RigidBody3D body)
 	{

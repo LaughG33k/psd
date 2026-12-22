@@ -183,9 +183,25 @@ public partial class PlayerController : RigidBody3D
 		}
 	}
 
+	/// <summary>
+	/// Управление игроком заблокировано внешней системой: его везёт пушка (is_pushing_cannon)
+	/// или лодка за штурвалом (is_driving_boat). В этом состоянии PlayerController не трогает физику тела.
+	/// </summary>
+	public bool IsControlLocked()
+	{
+		if (HasMeta("is_pushing_cannon")) return true;
+		return HasMeta("is_driving_boat") && GetMeta("is_driving_boat").AsBool();
+	}
+
 	public override void _PhysicsProcess(double delta)
 	{
-		if (HasMeta("is_pushing_cannon")) return;
+		if (IsControlLocked())
+		{
+			// За штурвалом корпусом игрока управляет лодка — держим yaw мыши синхронно с корпусом,
+			// чтобы после выхода со штурвала камера не дёрнулась.
+			_targetYaw = Player != null ? Player.Rotation.Y : Rotation.Y;
+			return;
+		}
 
 		_moveDirection = Vector3.Zero;
 		InputHandler();
@@ -194,7 +210,7 @@ public partial class PlayerController : RigidBody3D
 
 	public override void _IntegrateForces(PhysicsDirectBodyState3D state)
 	{
-		if (HasMeta("is_pushing_cannon")) return;
+		if (IsControlLocked()) return;
 
 		// 1. Поворот мышью через физику
 		float angleDiff = Mathf.AngleDifference(Player.Rotation.Y, _targetYaw);
@@ -221,6 +237,8 @@ public partial class PlayerController : RigidBody3D
 
 					// Применяем скорость всплытия от WaterZone
 					float targetBuoyancyY = HasMeta("water_buoyancy_vel") ? (float)GetMeta("water_buoyancy_vel") : 0.0f;
+					// Стоя на дне/палубе, вниз не тянем: иначе игрока вжимает в опору и он не может выпрыгнуть
+					if (isGrounded && targetBuoyancyY < 0.0f) targetBuoyancyY = 0.0f;
 					currentVel.Y = Mathf.MoveToward(currentVel.Y, targetBuoyancyY, 25.0f * state.Step);
 
 					if (moveDir != Vector3.Zero)

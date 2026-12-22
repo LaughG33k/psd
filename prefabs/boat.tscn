@@ -1,0 +1,61 @@
+[gd_scene load_steps=8 format=3 uid="uid://bi5x54to1w4ob"]
+
+[ext_resource type="Script" uid="uid://b5bfm6s07pynq" path="res://code/BoatController.cs" id="1_boat"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_boat"]
+friction = 0.6
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(1.8, 0.7, 4.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+size = Vector3(1.8, 0.7, 4.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_boat"]
+albedo_color = Color(0.42, 0.28, 0.16, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_helm"]
+top_radius = 0.05
+bottom_radius = 0.07
+height = 0.8
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_zone"]
+size = Vector3(1.6, 1.4, 3.6)
+
+[node name="Boat" type="RigidBody3D" node_paths=PackedStringArray("HelmZone", "ThrusterPoint", "PlayerSeat")]
+mass = 25.0
+physics_material_override = SubResource("PhysicsMaterial_boat")
+script = ExtResource("1_boat")
+HelmZone = NodePath("HelmZone")
+ThrusterPoint = NodePath("ThrusterPoint")
+PlayerSeat = NodePath("PlayerSeat")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_hull")
+
+[node name="HullMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_hull")
+surface_material_override/0 = SubResource("StandardMaterial3D_boat")
+
+[node name="HelmPost" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 1.85)
+mesh = SubResource("CylinderMesh_helm")
+surface_material_override/0 = SubResource("StandardMaterial3D_boat")
+
+[node name="HelmZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0.4)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HelmZone"]
+shape = SubResource("BoxShape3D_zone")
+
+[node name="ThrusterPoint" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 1.9)
+
+[node name="PlayerSeat" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 1.4)

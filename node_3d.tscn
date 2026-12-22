@@ -1,10 +1,11 @@
-[gd_scene load_steps=12 format=3 uid="uid://d20q5gjjh4t1e"]
+[gd_scene load_steps=13 format=3 uid="uid://d20q5gjjh4t1e"]
 
 [ext_resource type="Script" uid="uid://c2hjgmhovmg40" path="res://code/ObjectWorker.cs" id="1_a0tk4"]
 [ext_resource type="PackedScene" uid="uid://viji08du71jr" path="res://prefabs/water_area.tscn" id="2_jka67"]
 [ext_resource type="PackedScene" uid="uid://bjdy6gkd8tdau" path="res://prefabs/player.tscn" id="2_noarx"]
 [ext_resource type="Script" uid="uid://bldenp5v3c76l" path="res://godot_inventory_ui/InventoryDemo.cs" id="3_a0tk4"]
 [ext_resource type="PackedScene" uid="uid://cf5rnaw50dogj" path="res://cannon.tscn" id="4_r3fl7"]
+[ext_resource type="PackedScene" uid="uid://bi5x54to1w4ob" path="res://prefabs/boat.tscn" id="6_i5arm"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_4xowi"]
 sky_top_color = Color(0.42469838, 0.72335106, 0.92465025, 1)
@@ -84,7 +85,10 @@ metadata/InvetoryOpenClose = false
 script = ExtResource("3_a0tk4")
 
 [node name="player" parent="." instance=ExtResource("2_noarx")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1, -1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 47.28568, 1, -1)
 
 [node name="RigidBody3D" parent="." instance=ExtResource("4_r3fl7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.2680764, -2)
+
+[node name="Boat" parent="." instance=ExtResource("6_i5arm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52.978252, 2.4937406, -0.82086563)
